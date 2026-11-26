@@ -1,6 +1,7 @@
 {
   "dependencies": [
     "cxxopts",
+    "libp7client",
     "boost-lockfree",
     "xxhash",
     "stb",

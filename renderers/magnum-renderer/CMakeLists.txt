@@ -26,7 +26,6 @@ add_library_target(${LIB})
 target_link_libraries(${LIB} PUBLIC engine-api)
 target_link_libraries(${LIB} PUBLIC utils)
 
-target_link_libraries(${LIB} PUBLIC p7)
 target_link_libraries(${LIB} PRIVATE
     Magnum::GL
     Magnum::GlfwApplication

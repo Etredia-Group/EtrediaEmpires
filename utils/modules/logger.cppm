@@ -6,7 +6,7 @@
 module;
 
 #include <cstdio>
-#include <P7_Trace.h>
+#include <P7/P7_Trace.h>
 #undef ERROR
 #undef TM
 

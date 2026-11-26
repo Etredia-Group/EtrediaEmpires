@@ -11,7 +11,7 @@ export module vulkan_render:data;
 import :hardware;
 import :resources;
 import std;
-import vulkan_hpp;
+import vulkan;
 import utils;
 
 namespace vulkan_render {

@@ -16,7 +16,6 @@ add_executable_target(${EXE})
 target_link_libraries(${EXE} PUBLIC utils)
 target_link_libraries(${EXE} PUBLIC engine-api)
 
-target_link_libraries(${EXE} PUBLIC p7)
 target_link_libraries(${EXE} PRIVATE cxxopts::cxxopts)
 target_link_libraries(${EXE} PRIVATE reflectcpp::reflectcpp)
 target_link_libraries(${EXE} PRIVATE glm::glm)

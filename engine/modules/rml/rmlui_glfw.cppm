@@ -147,7 +147,7 @@ export namespace ee_rml {
                     LOG(INFO, L"RmlUi. %hs", message.c_str());
                     break;
                 case Rml::Log::LT_DEBUG:
-                    LOG(DEBUG, "RmlUi. %hs", message.c_str());
+                    LOG(DEBUG, L"RmlUi. %hs", message.c_str());
                     break;
 
                 default:

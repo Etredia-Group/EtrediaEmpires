@@ -5,7 +5,7 @@
 
 export module vulkan_render:resources;
 import std;
-import vulkan_hpp;
+import vulkan;
 
 export namespace vulkan_render {
     /**

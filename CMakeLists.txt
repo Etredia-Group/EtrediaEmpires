@@ -19,7 +19,6 @@ project (EtrediaEmpires LANGUAGES C CXX)
 
 add_subdirectory(sdk)
 
-add_subdirectory(p7lib)
 add_subdirectory(entt-module)
 add_subdirectory(utils)
 
