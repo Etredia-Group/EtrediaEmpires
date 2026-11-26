@@ -5,9 +5,14 @@ import Economy;
 
 export namespace ee_ecs {
 
+    struct PipelineContext {
+        ee_economy::Database economy;
+        // Save data
+    };
+
     class Pipeline {
     public:
-        Pipeline();
+        explicit Pipeline(PipelineContext &&context);
         void Init();
 
         void Tick();
@@ -15,6 +20,7 @@ export namespace ee_ecs {
         entt::registry& getRegistry() noexcept { return registry; }
 
     private:
+        PipelineContext context;
         entt::registry registry;
         Linker linker;
 

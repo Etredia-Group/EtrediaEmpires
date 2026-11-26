@@ -8,5 +8,5 @@ set(EXE server_dedicated)
 
 add_executable_target(${EXE})
 
-target_link_libraries(${EXE} PRIVATE utils)
-target_link_libraries(${EXE} PRIVATE server)
+target_link_libraries(${EXE} PUBLIC utils)
+target_link_libraries(${EXE} PUBLIC server)

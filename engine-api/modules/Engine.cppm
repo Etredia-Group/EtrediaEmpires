@@ -35,8 +35,8 @@ export namespace ee_engine
             SystemShutdown(localizer);
             SystemShutdown(renderer);
 
-            WaitThreadShutdown(assetManager);
-            WaitThreadShutdown(client);
+            assetManager->Shutdown();
+            client->Shutdown();
 
             glfwDestroyWindow(window);
             glfwTerminate();
@@ -56,7 +56,7 @@ export namespace ee_engine
         static void WaitThreadShutdown(T *&thread) {
             if (thread != nullptr) {
                 thread->Shutdown();
-                while (thread->isRunning.load()) {}
+                thread->isRunning.wait(true);
                 Deallocate(thread);
             }
             thread = nullptr;

@@ -101,8 +101,12 @@ export namespace ee_ecs {
         }
 
         void Build() {
+            LOG(INFO, L"Initializing ECS registry.");
+
+            LOG(INFO, L"Initializing tag tables.");
             BuildStage(PendingStage::INIT_TAGTABLES);
             BuildStage(PendingStage::POPULATE_TAGTABLES);
+            LOG(INFO, L"Linking tag tables with runtime identifiers.");
             BuildStage(PendingStage::LINK);
             BuildStage(PendingStage::POPULATE_ENTITIES);
             BuildStage(PendingStage::WARM_UP_GROUPS);

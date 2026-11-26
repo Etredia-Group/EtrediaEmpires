@@ -6,3 +6,13 @@ export import :Firm;
 export import :StoragePool;
 export import :Production;
 export import :Corporation;
+
+export namespace ee_economy {
+
+    struct Database {
+        ResourceList resources;
+        ProductionRecipeList recipes;
+        FirmList firms;
+    };
+
+}

@@ -1,3 +1,7 @@
+module;
+
+#include <ee_utils/architecture.hpp>
+
 export module utils:worker;
 import :lockfree;
 import :logger;
@@ -13,21 +17,23 @@ export namespace ee_utils {
     template <IWorkerCommand TCommand, std::size_t MaxCmdTypeId, bool IdleDetection = false>
     class Worker {
     public:
-        void Request(const TCommand& command) {
+        virtual ~Worker() = default;
+
+        virtual void Request(const TCommand& command) {
             commands.push(command); //TODO: filled queue case
         }
 
         void Request(const std::uint8_t type) {
-            commands.push(TCommand{.type = type}); //TODO: filled queue case
+            Request(TCommand{.type = type});
         }
 
-        void ProcessQueue(TCommand& buffer) requires !IdleDetection {
+        void ProcessQueue(TCommand& buffer) requires (!IdleDetection) {
             while (this->commands.pop(buffer)) {
                 ProcessCommand(buffer);
             }
         }
 
-        std::uint32_t ProcessQueue(TCommand& buffer) requires IdleDetection {
+        std::uint32_t ProcessQueue(TCommand& buffer) requires (IdleDetection) {
             thread_local std::uint32_t idleCounter = 0;
             if (!this->commands.pop(buffer)) {
                 idleCounter++;
@@ -44,9 +50,8 @@ export namespace ee_utils {
         }
 
     protected:
-        // TODO: replace std::function with more optimized ref
-        std::array<std::function<void(TCommand& command)>, MaxCmdTypeId + 1> commandsMapping;
-        // TODO: maybe I should use lockfree::queue ? Otherwise make consumer thread explicit for safety
+        std::array<std::move_only_function<void(TCommand& command)>, MaxCmdTypeId + 1> commandsMapping;
+        // TODO: replace boost with moodycamel ReaderWriterQueue/LockedQueue/ConcurrentQueue depent on parameter.
         boost::lockfree::spsc_queue<TCommand, boost::lockfree::capacity<512>> commands;
 
         Worker() {};
@@ -82,9 +87,12 @@ export namespace ee_utils {
         }
 
         void Shutdown() {
-            if (isRunning.load())
-                thread.request_stop();
-            else LOG(WARNING, L"Tried to shutdown stopped thread");
+            if (!thread.joinable()) {
+                LOG(WARNING, L"Tried to shutdown stopped thread");
+                return;
+            }
+            thread.request_stop();
+            thread.join();
         }
 
     protected:
@@ -97,23 +105,57 @@ export namespace ee_utils {
     template <typename T> concept IThreadedWorker = std::is_base_of_v<ThreadedWorkerBase, T>;
 
     enum class IdleBackoffMode : std::uint8_t {
-        DISABLED,
-        YIELD
+        DISABLED, // Use for real-time hot update loop.
+        YIELD, // Use for low-latency workers.
+        YIELD_LIMITED, // Use for hot commands processing. No update loop.
+        TICK_RATE, // Use for fixed tick rate.
+        WAKE_ON_REQUEST // Use for cold tasks. No update loop.
     };
 
-    template <IWorkerCommand TCommand, std::size_t MaxCmdType, IdleBackoffMode IdleBackoffMode =
-                                           IdleBackoffMode::DISABLED>
-    class ThreadedWorker : public Worker<TCommand, MaxCmdType, static_cast<bool>(IdleBackoffMode)>,
-                           public ThreadedWorkerBase {
+    template <
+        IWorkerCommand TCommand,
+        std::size_t MaxCmdType,
+        IdleBackoffMode IdleBackoffMode = IdleBackoffMode::DISABLED
+    >
+    class ThreadedWorker :
+        public Worker<TCommand, MaxCmdType, static_cast<bool>(IdleBackoffMode)>,
+        public ThreadedWorkerBase {
+    public:
+        using Base = Worker<
+            TCommand,
+            MaxCmdType,
+            (IdleBackoffMode == IdleBackoffMode::YIELD || IdleBackoffMode == IdleBackoffMode::YIELD_LIMITED)
+        >;
+        using Base::Request;
+        static constexpr bool CAN_SLEEP =
+            IdleBackoffMode == IdleBackoffMode::YIELD_LIMITED ||
+            IdleBackoffMode == IdleBackoffMode::WAKE_ON_REQUEST;
+
+        void Wake() {
+            if constexpr (!CAN_SLEEP) return;
+            wakeSignal.fetch_add(1, std::memory_order_release);
+            wakeSignal.notify_one();
+        }
+
+        void Request(const TCommand& command) override {
+            Base::Request(command);
+            Wake();
+        }
+
     protected:
         const wchar_t *threadName;
 
-        explicit ThreadedWorker(const wchar_t *threadName, std::uint32_t yieldIdleTime = 0) {
-            this->threadName = threadName;
-            this->yieldIdleTime = yieldIdleTime;
-        }
+        explicit ThreadedWorker(
+            const wchar_t *threadName,
+            const std::uint32_t spinIdleLimit = 0,
+            const std::uint32_t yieldIdleLimit = 0,
+            const std::chrono::nanoseconds tickPeriod = std::chrono::milliseconds(16)
+        ) : threadName(threadName),
+            spinIdleLimit(spinIdleLimit),
+            yieldIdleLimit(std::max(spinIdleLimit, yieldIdleLimit)),
+            tickPeriod(tickPeriod) {}
 
-        void Threading() {
+        void Threading() override {
             Logger::RegisterThread(threadName);
             LOG(INFO, L"Thread started");
 
@@ -123,33 +165,71 @@ export namespace ee_utils {
         }
 
         void Loop() {
+            std::stop_callback wakeOnStop(*stoken, [this] {
+                if constexpr (IdleBackoffMode == IdleBackoffMode::WAKE_ON_REQUEST) this->Wake();
+            });
             TCommand commandBuffer{};
-            while (!stoken->stop_requested()) {
+            auto nextTick = std::chrono::steady_clock::now();
+
+            while (true) {
+                const std::uint32_t wakeSignal = this->wakeSignal.load(std::memory_order_acquire);
+                if (stoken->stop_requested())
+                    break;
+
                 if constexpr (IdleBackoffMode == IdleBackoffMode::DISABLED) {
                     this->ProcessQueue(commandBuffer);
+                    Update();
+                    PAUSE;
                 }
-                else {
-                    const std::uint32_t idleCounter = this->ProcessQueue(commandBuffer);
+                else if constexpr (
+                    IdleBackoffMode == IdleBackoffMode::YIELD ||
+                    IdleBackoffMode == IdleBackoffMode::YIELD_LIMITED
+                ) {
+                    const std::uint32_t idleCount = this->ProcessQueue(commandBuffer);
+                    if constexpr (IdleBackoffMode == IdleBackoffMode::YIELD) Update();
 
-                    if (idleCounter > yieldIdleTime)
+                    if (idleCount == 0)
+                        continue;
+
+                    if (idleCount <= spinIdleLimit) {
+                        PAUSE;
+                    }
+                    else if (IdleBackoffMode == IdleBackoffMode::YIELD || idleCount <= yieldIdleLimit) {
                         std::this_thread::yield();
+                    }
+                    else {
+                        this->wakeSignal.wait(wakeSignal, std::memory_order_acquire);
+                    }
                 }
+                else if constexpr (IdleBackoffMode == IdleBackoffMode::TICK_RATE) {
+                    this->ProcessQueue(commandBuffer);
+                    Update();
 
-                Update();
+                    nextTick = std::max(nextTick + tickPeriod, std::chrono::steady_clock::now());
+                    std::this_thread::sleep_until(nextTick);
+                }
+                else if constexpr (IdleBackoffMode == IdleBackoffMode::WAKE_ON_REQUEST) {
+                    this->ProcessQueue(commandBuffer);
+                    this->wakeSignal.wait(wakeSignal, std::memory_order_acquire);
+                }
             }
         }
 
-        virtual void Update() = 0;
+        virtual void Update() {}
         virtual void Release() = 0;
 
     private:
-        std::uint32_t yieldIdleTime;
+        std::atomic<std::uint32_t> wakeSignal{0};
+        std::uint32_t spinIdleLimit;
+        std::uint32_t yieldIdleLimit;
+        std::chrono::nanoseconds tickPeriod;
 
         void ReleaseStop() {
             Release();
             LOG(INFO, L"Thread is released");
             Logger::UnregisterThread();
             isRunning.store(false);
+            isRunning.notify_all();
         }
     };
 }

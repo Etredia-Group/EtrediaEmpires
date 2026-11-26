@@ -21,9 +21,4 @@ export namespace ee_engine
 
         void Request() override;
     };
-
-    // class ThreadChannel final : public IDataChannel {
-    // public:
-    //     void Request() override;
-    // };
 }

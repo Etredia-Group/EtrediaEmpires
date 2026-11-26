@@ -52,6 +52,7 @@ namespace {
                 })
             .AddTagTable<ee_economy::FirmDefinitionTable>(registry, sharedLayout)
                 .PopulateTagTable<ee_economy::FirmDefinitionTable>(std::move(firmDefsList))
+                .WarmUpGroup<ee_economy::FirmDefComponent>()
             .Build();
 
         registry.ctx().emplace<ee_economy::StoragePools>(
@@ -93,7 +94,6 @@ namespace {
                     std::numeric_limits<ee::ResourceAmount>::max()
                 );
             })
-            .WarmUpGroup<ee_economy::FirmDefComponent>()
             .Build();
     }
 

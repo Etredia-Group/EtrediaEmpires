@@ -1,8 +1,10 @@
 module Ecs;
 import aliases;
 import utils;
+import std;
 
-ee_ecs::Pipeline::Pipeline() :
+ee_ecs::Pipeline::Pipeline(PipelineContext &&context) :
+    context(std::move(context)),
     linker(registry) {}
 
 void ee_ecs::Pipeline::Init() {
@@ -18,19 +20,24 @@ void ee_ecs::Pipeline::Tick() {
 void ee_ecs::Pipeline::RegisterContext() {
     LOG(INFO, L"Initializing ECS registry context.");
 
-    LOG(INFO, L"Initializing tag tables.");
-    registry.ctx().emplace<ee_economy::ResourceTable>();
-    ee_economy::ProductionRecipeTable &recipes = registry.ctx().emplace<ee_economy::ProductionRecipeTable>();
     const ee::ResourceLayout sharedResources {}; //TODO
-    ee_economy::FirmDefinitionTable &firms =
-        registry.ctx().emplace<ee_economy::FirmDefinitionTable>(registry, sharedResources);
-
-    LOG(INFO, L"Linking tag tables with runtime identifiers.");
-    linker.Link(recipes);
-    linker.Link(firms);
+    Configurator configurator;
+    configurator
+        .Setup(registry)
+        .RegisterLinker(linker)
+    // Economy config
+        .AddTagTable<ee_economy::ResourceTable>()
+            .PopulateTagTable<ee_economy::ResourceTable>(std::move(context.economy.resources))
+        .AddTagTable<ee_economy::ProductionRecipeTable>()
+            .PopulateTagTable<ee_economy::ProductionRecipeTable>(std::move(context.economy.recipes))
+        .AddTagTable<ee_economy::FirmDefinitionTable>(registry, sharedResources)
+            .PopulateTagTable<ee_economy::FirmDefinitionTable>(std::move(context.economy.firms))
+            .WarmUpGroup<ee_economy::FirmDefinitionTable>()
+    //
+        .Build();
 
     LOG(INFO, L"Initializing data cache.");
-    registry.ctx().emplace<ee_economy::StoragePools>(firms);
+    registry.ctx().emplace<ee_economy::StoragePools>(registry.ctx().get<ee_economy::FirmDefinitionTable>());
     registry.ctx().emplace<RegionIndex>();
 
     LOG(INFO, L"ECS registry context is ready.");

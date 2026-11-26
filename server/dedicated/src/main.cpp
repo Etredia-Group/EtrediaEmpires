@@ -1,18 +1,14 @@
-import Network;
+import Server;
 import utils;
 
 int main(const int argc, char **argv) {
     Logger::Init(L"/P7.Sink=Console");
     Logger::RegisterThread(L"Main Server");
 
-    ee_network::LobbyServer lobby;
+    ee_network::Server server({.port = 7777});
+    server.Start();
 
-    lobby.Create(7777);
-
-    while (true) {
-        lobby.Tick();
-    }
-
+    server.isRunning.wait(false);
 
     Logger::UnregisterThread();
     Logger::Release();

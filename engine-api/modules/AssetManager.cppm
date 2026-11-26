@@ -94,10 +94,12 @@ export namespace ee_engine
         std::atomic<void*> *out = nullptr;
     };
 
+    //TODO: rework with callback instead of Update, use WAKE_ON_REQUEST backoff mode
+    //TODO: replace busy waits with atomic.wait
     class AssetManager final : public ee_utils::ThreadedWorker<AssetStreamCommand, AssetStreamCommand::COMPLETED> {
     public:
         explicit AssetManager(const std::uint32_t hashSpace) :
-            ThreadedWorker(L"Assets Stream", 250),
+            ThreadedWorker(L"Assets Stream"),
             ASSETS_HASH_SPACE(hashSpace) {
             commandsMapping[AssetStreamCommand::LOAD] = std::bind_front(&AssetManager::LoadCmd, this);
             commandsMapping[AssetStreamCommand::FIND] = std::bind_front(&AssetManager::FindCmd, this);
@@ -259,7 +261,7 @@ export namespace ee_engine
             AssetInfo asset(nullptr);
             asset.operations = command.operations;
 
-            std::size_t assetPos = 0;
+            std::size_t assetPos;
             if (freeAssetSlots.size() > 0) {
                 assetPos = freeAssetSlots.back();
                 Deallocate(activeAssets[assetPos].resourceAddress.load(std::memory_order_relaxed));
