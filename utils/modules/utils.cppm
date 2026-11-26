@@ -5,6 +5,7 @@ export import :buffers;
 export import :lockfree;
 export import :logger;
 export import :coroutines;
+import std;
 
 export namespace ee_utils {
     struct StringHash {
@@ -38,5 +39,4 @@ export namespace ee_utils {
             return lhs == rhs;
         }
     };
-
 }

@@ -6,6 +6,7 @@ export module EcsContext:Linker;
 import :TagTable;
 import utils;
 import entt;
+import std;
 
 namespace ee_ecs {
 

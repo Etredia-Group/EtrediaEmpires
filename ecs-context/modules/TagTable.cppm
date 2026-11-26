@@ -1,7 +1,7 @@
 export module EcsContext:TagTable;
-import std;
-import entt;
 import aliases;
+import entt;
+import std;
 
 export namespace ee_ecs {
 
@@ -12,6 +12,7 @@ export namespace ee_ecs {
     template <IDefinition TDef>
     class TagTable : public TagTableBase {
     public:
+        using DefinitionType = TDef;
         virtual ~TagTable() = default;
 
         std::optional<ee::Id> Add(std::vector<TDef> &&batch) {

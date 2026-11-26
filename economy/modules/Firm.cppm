@@ -1,8 +1,8 @@
 export module Economy:Firm;
 import :Resources;
-import entt;
 import EcsContext;
 import aliases;
+import entt;
 import std;
 
 export namespace ee_economy {
@@ -53,7 +53,7 @@ export namespace ee_economy {
         float damage = 0.0f;
         float efficiency = 1.0f;
 
-        ee::StorageSlot storageSlot;
+        ee::StorageSlot storageSlot = ee::STORAGE_SLOT_INVALID;
     };
 
 }

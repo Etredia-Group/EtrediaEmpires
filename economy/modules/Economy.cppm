@@ -1,4 +1,5 @@
 export module Economy;
+export import EcsContext;
 export import :BaseComponents;
 export import :Resources;
 export import :Firm;

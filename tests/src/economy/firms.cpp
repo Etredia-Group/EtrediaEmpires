@@ -7,63 +7,58 @@ import entt;
 import aliases;
 import EcsContext;
 import Economy;
+import std;
 
-struct EconomyFirm : testing::Test {
+namespace {
+    class EconomyFirm : public testing::Test {
+    protected:
+        entt::registry registry;
 
-    ee_economy::Resource resource1_1 { .tag = {.tag = 101}, .size = 1 };
-    ee_economy::Resource resource1_2 { .tag = {.tag = 102}, .size = 1 };
-    ee_economy::Resource resource2_1 { .tag = {.tag = 201}, .size = 2 };
-    ee_economy::Resource resource3_1 { .tag = {.tag = 301}, .size = 1 };
-    ee_economy::Resource resource3_2 { .tag = {.tag = 302}, .size = 1 };
+        ee::ResourceLayout sharedResources {6, 7};
+        ee_economy::FirmDefinition firm_recipe_100 {
+            .tag = {.tag = 0},
+            .productionRecipe = {.tag = 100},
+            .storageCapacity = 10
+        };
 
-    ee::ResourceLayout sharedResources;
+        void SetUp() override {
+            ee_ecs::Linker linker(registry);
+            ee_ecs::Configurator configurator;
+            configurator
+                .Setup(registry)
+                .RegisterLinker(linker)
+                .AddTagTable<ee_economy::ResourceTable>()
+                .PopulateTagTable<ee_economy::ResourceTable>({
+                    {.tag = {.tag = 0}}, // padding for layout test
+                    {.tag = {.tag = 1}}, // padding for layout test
+                    {.tag = {.tag = 2}}, // padding for layout test
+                    { .tag = {.tag = 101}, .size = 1 },
+                    { .tag = {.tag = 102}, .size = 1 },
+                    { .tag = {.tag = 201}, .size = 2 },
+                    { .tag = {.tag = 301}, .size = 1 },
+                    { .tag = {.tag = 302}, .size = 1 }
+                })
+                .AddTagTable<ee_economy::ProductionRecipeTable>()
+                .PopulateTagTable<ee_economy::ProductionRecipeTable>({
+                    {
+                        .tag = {.tag = 100},
+                        .in = {
+                            {.resource = {.tag = 101}, .count = 2},
+                            {.resource = {.tag = 102}, .count = 1}
+                        },
+                        .out = {
+                            {.resource = {.tag = 201}, .count = 3}
+                        }
+                    }
+                })
+                .Build();
+        }
 
-    ee_economy::ProductionRecipe recipe_resource2_1 {
-        .tag = {.tag = 100},
-        .in = {
-            {.resource = {.tag = 101}, .count = 2},
-            {.resource = {.tag = 102}, .count = 1}
-        },
-        .out = {
-            {.resource = {.tag = 201}, .count = 3}
+        void TearDown() override {
+
         }
     };
-
-    ee_economy::FirmDefinition firm_recipe_100 {
-        .tag = {.tag = 0},
-        .productionRecipe = {.tag = 100},
-        .storageCapacity = 10
-    };
-
-    entt::registry registry;
-    ee_economy::ResourceTable *resourceTable = nullptr;
-    ee_economy::ProductionRecipeTable *productionRecipeTable = nullptr;
-
-    void SetUp() override {
-        resourceTable = &registry.ctx().emplace<ee_economy::ResourceTable>();
-        productionRecipeTable = &registry.ctx().emplace<ee_economy::ProductionRecipeTable>();
-
-        std::vector resourcesList {
-            {.tag = {.tag = 0}}, // padding for layout test
-            {.tag = {.tag = 1}}, // padding for layout test
-            {.tag = {.tag = 2}}, // padding for layout test
-            resource1_1, resource1_2, resource2_1, resource3_1, resource3_2
-        };
-        resourceTable->Add(std::move(resourcesList));
-        productionRecipeTable->Add({recipe_resource2_1});
-
-        ee_ecs::Linker linker(registry);
-        linker.Link(*productionRecipeTable);
-
-        // Ids of resources 3.1 and 3.2
-        sharedResources.push_back(resourceTable->getSize() - 2);
-        sharedResources.push_back(resourceTable->getSize() - 1);
-    }
-
-    void TearDown() override {
-
-    }
-};
+}
 
 TEST_F(EconomyFirm, CreateTable) {
     ee_economy::FirmDefinitionTable &table =
@@ -80,17 +75,17 @@ TEST_F(EconomyFirm, CreateTable) {
 
     const std::span<const ee::Id> layout = table.getResourceLayout(0);
     ASSERT_EQ(layout.size(), 5);
-    ASSERT_EQ(layout[0], 6);
-    ASSERT_EQ(layout[1], 7);
-    ASSERT_EQ(layout[2], 3);
-    ASSERT_EQ(layout[3], 4);
-    ASSERT_EQ(layout[4], 5);
+    EXPECT_EQ(layout[0], 6);
+    EXPECT_EQ(layout[1], 7);
+    EXPECT_EQ(layout[2], 3);
+    EXPECT_EQ(layout[3], 4);
+    EXPECT_EQ(layout[4], 5);
 
     const ee_economy::ProductionRecipe production = table.getProduction(0);
-    ASSERT_EQ(production.tag.tag, productionRecipeTable->FindId(100));
-    ASSERT_EQ(production.in[0].resource.layoutIndex, 2);
-    ASSERT_EQ(production.in[1].resource.layoutIndex, 3);
-    ASSERT_EQ(production.out[0].resource.layoutIndex, 4);
+    EXPECT_EQ(production.tag.tag, registry.ctx().get<ee_economy::ProductionRecipeTable>().FindId(100));
+    EXPECT_EQ(production.in[0].resource.layoutIndex, 2);
+    EXPECT_EQ(production.in[1].resource.layoutIndex, 3);
+    EXPECT_EQ(production.out[0].resource.layoutIndex, 4);
 }
 
 TEST_F(EconomyFirm, Merge) {
@@ -106,7 +101,7 @@ TEST_F(EconomyFirm, Merge) {
     };
 
     ee_economy::MergeFirmBatches(batch, add);
-    ASSERT_EQ(batch.count, 102);
+    EXPECT_EQ(batch.count, 102);
     EXPECT_NEAR(batch.damage, 0.5098f, 1e-4f);
     EXPECT_NEAR(batch.efficiency, 1.4804f, 1e-4f);
 }
@@ -142,12 +137,13 @@ TEST_F(EconomyFirm, Produce) {
     storages.SetResource(storageSlot, production.out[0].resource.layoutIndex, 2, 42'750);
 
     ee_economy::systems::FirmsProduce(registry);
-    ASSERT_EQ(resources[0], 0);
-    ASSERT_EQ(resources[1], 0);
-    ASSERT_EQ(resources[2], 15'000);
-    ASSERT_EQ(resources[3], 4'500);
-    ASSERT_EQ(resources[4], 65'250);
-    ASSERT_EQ(storages.getUsage(storageSlot), firm_recipe_100.storageCapacity * batch.count);
+    ASSERT_EQ(resources.size(), 5);
+    EXPECT_EQ(resources[0], 0);
+    EXPECT_EQ(resources[1], 0);
+    EXPECT_EQ(resources[2], 15'000);
+    EXPECT_EQ(resources[3], 4'500);
+    EXPECT_EQ(resources[4], 65'250);
+    EXPECT_EQ(storages.getUsage(storageSlot), firm_recipe_100.storageCapacity * batch.count);
 
     // TEST: Limit by supply lack
     // Production: -12'000
@@ -158,10 +154,11 @@ TEST_F(EconomyFirm, Produce) {
     storages.SetResource(storageSlot, production.out[0].resource.layoutIndex, 2, 42'000);
 
     ee_economy::systems::FirmsProduce(registry);
-    ASSERT_EQ(resources[0], 0);
-    ASSERT_EQ(resources[1], 0);
-    ASSERT_EQ(resources[2], 18'000);
-    ASSERT_EQ(resources[3], 0);
-    ASSERT_EQ(resources[4], 60'000);
-    ASSERT_EQ(storages.getUsage(storageSlot), 138'000);
+    ASSERT_EQ(resources.size(), 5);
+    EXPECT_EQ(resources[0], 0);
+    EXPECT_EQ(resources[1], 0);
+    EXPECT_EQ(resources[2], 18'000);
+    EXPECT_EQ(resources[3], 0);
+    EXPECT_EQ(resources[4], 60'000);
+    EXPECT_EQ(storages.getUsage(storageSlot), 138'000);
 }

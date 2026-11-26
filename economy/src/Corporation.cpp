@@ -1,5 +1,6 @@
 module Economy;
 import :BaseComponents;
+import :StoragePool;
 import EcsContext;
 
 std::size_t ee_economy::FirmIndexHash::operator()(FirmIndex x) const noexcept {
@@ -27,7 +28,7 @@ entt::entity ee_economy::AddFirms(
     const entt::entity corporation,
     const ee::RegionId region,
     const ee::Id firmsDef,
-    FirmBatchComponent &firmsData
+    FirmBatchComponent firmsData
 ) {
     Firms &firms = registry.get<Corporation>(corporation).firms;
     const auto [entry, isInserted] = firms.try_emplace(
@@ -38,6 +39,7 @@ entt::entity ee_economy::AddFirms(
         firmsData.storageSlot = registry.ctx().get<StoragePools>()[firmsDef].Allocate();
 
         const entt::entity entity = registry.create();
+        registry.emplace<FirmDefComponent>(entity, FirmDefComponent {.id = static_cast<std::uint8_t>(firmsDef)});
         registry.emplace<FirmBatchComponent>(entity, firmsData);
         registry.emplace<OwnerCorpoComponent>(entity, corporation);
 
@@ -54,11 +56,15 @@ entt::entity ee_economy::AddFirms(
 }
 
 void ee_economy::DestroyFirms(entt::registry &registry, const entt::entity firmsBatch) {
-    const auto [definition, owner, region] =
-        registry.get<FirmDefComponent, OwnerCorpoComponent, ee_ecs::OnRegionComponent>(firmsBatch);
+    const FirmDefComponent &definition = registry.get<FirmDefComponent>(firmsBatch);
+    const FirmBatchComponent &data = registry.get<FirmBatchComponent>(firmsBatch);
+    const OwnerCorpoComponent &owner = registry.get<OwnerCorpoComponent>(firmsBatch);
+    const ee_ecs::OnRegionComponent &region = registry.get<ee_ecs::OnRegionComponent>(firmsBatch);
+
     registry.get<Corporation>(owner.entity).firms.erase(
         GetFirmIndex(region.id, definition.id)
     );
+    registry.ctx().get<StoragePools>()[definition.id].Free(data.storageSlot);
     ee_ecs::RemoveFromRegion(registry, firmsBatch);
     registry.destroy(firmsBatch);
 }

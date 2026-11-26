@@ -10,7 +10,7 @@ import std;
 
 namespace ee {
     union TestIdentity {Tag tag; Id id;};
-    union TestIdentity2 {Tag tag; Id id;};
+    union TestIdentity2 {Tag tag; [[maybe_unused]] Id id;};
 }
 
 struct A {
@@ -52,30 +52,30 @@ TEST(EcsContext, TagTableAddMultiple) {
         {.tag = {.tag = 10}},
     });
 
-    ASSERT_EQ(a.getSize(), 2);
+    EXPECT_EQ(a.getSize(), 2);
     ASSERT_EQ(a.GetAll().size(), 2);
-    ASSERT_EQ(a.FindId(20), 0);
-    ASSERT_EQ(a.FindId(10), 1);
-    ASSERT_EQ(a.Get(0).tag.tag, 20);
-    ASSERT_EQ(a.Get(1).tag.tag, 10);
-    ASSERT_EQ(a.FindItem(20).tag.tag, 20);
-    ASSERT_EQ(a.FindItem(10).tag.tag, 10);
-    ASSERT_EQ(a.count, 2);
+    EXPECT_EQ(a.FindId(20), 0);
+    EXPECT_EQ(a.FindId(10), 1);
+    EXPECT_EQ(a.Get(0).tag.tag, 20);
+    EXPECT_EQ(a.Get(1).tag.tag, 10);
+    EXPECT_EQ(a.FindItem(20).tag.tag, 20);
+    EXPECT_EQ(a.FindItem(10).tag.tag, 10);
+    EXPECT_EQ(a.count, 2);
 
     a.Add({
         {.tag = {.tag = 40}},
         {.tag = {.tag = 30}}
     });
 
-    ASSERT_EQ(a.getSize(), 4);
+    EXPECT_EQ(a.getSize(), 4);
     ASSERT_EQ(a.GetAll().size(), 4);
-    ASSERT_EQ(a.FindId(40), 2);
-    ASSERT_EQ(a.FindId(30), 3);
-    ASSERT_EQ(a.Get(2).tag.tag, 40);
-    ASSERT_EQ(a.Get(3).tag.tag, 30);
-    ASSERT_EQ(a.FindItem(40).tag.tag, 40);
-    ASSERT_EQ(a.FindItem(30).tag.tag, 30);
-    ASSERT_EQ(a.count, 4);
+    EXPECT_EQ(a.FindId(40), 2);
+    EXPECT_EQ(a.FindId(30), 3);
+    EXPECT_EQ(a.Get(2).tag.tag, 40);
+    EXPECT_EQ(a.Get(3).tag.tag, 30);
+    EXPECT_EQ(a.FindItem(40).tag.tag, 40);
+    EXPECT_EQ(a.FindItem(30).tag.tag, 30);
+    EXPECT_EQ(a.count, 4);
 }
 
 TEST(EcsContext, LinkTagTables) {
@@ -113,31 +113,32 @@ TEST(EcsContext, LinkTagTables) {
 
     const std::span<B> linked = tableB.GetAll();
 
-    ASSERT_EQ(linked[0].a.id, 2);
-    ASSERT_EQ(linked[1].a.id, 0);
+    ASSERT_EQ(linked.size(), 2);
+    EXPECT_EQ(linked[0].a.id, 2);
+    EXPECT_EQ(linked[1].a.id, 0);
 
-    ASSERT_EQ(linked[0].map[1].res.id, 1);
-    ASSERT_EQ(linked[0].map[2].res.id, 0);
-    ASSERT_EQ(linked[1].map[3].res.id, 2);
-    ASSERT_EQ(linked[1].map[4].res.id, 1);
+    EXPECT_EQ(linked[0].map[1].res.id, 1);
+    EXPECT_EQ(linked[0].map[2].res.id, 0);
+    EXPECT_EQ(linked[1].map[3].res.id, 2);
+    EXPECT_EQ(linked[1].map[4].res.id, 1);
 
-    ASSERT_EQ(linked[0].tag.tag, 100);
-    ASSERT_EQ(linked[1].tag.tag, 200);
-    ASSERT_EQ(linked[0].N, 10'000);
-    ASSERT_EQ(linked[1].N, 10'000);
-    ASSERT_EQ(linked[0].str, "test");
-    ASSERT_EQ(linked[1].str, "test");
-    ASSERT_EQ(linked[0].v.x, -10);
-    ASSERT_EQ(linked[1].v.x, -10);
-    ASSERT_EQ(linked[0].v.y, -20);
-    ASSERT_EQ(linked[1].v.y, -20);
-    ASSERT_EQ(linked[0].map[1].trash, "!");
-    ASSERT_EQ(linked[0].map[2].trash, "!");
-    ASSERT_EQ(linked[1].map[3].trash, "!");
-    ASSERT_EQ(linked[1].map[4].trash, "!");
+    EXPECT_EQ(linked[0].tag.tag, 100);
+    EXPECT_EQ(linked[1].tag.tag, 200);
+    EXPECT_EQ(linked[0].N, 10'000);
+    EXPECT_EQ(linked[1].N, 10'000);
+    EXPECT_EQ(linked[0].str, "test");
+    EXPECT_EQ(linked[1].str, "test");
+    EXPECT_EQ(linked[0].v.x, -10);
+    EXPECT_EQ(linked[1].v.x, -10);
+    EXPECT_EQ(linked[0].v.y, -20);
+    EXPECT_EQ(linked[1].v.y, -20);
+    EXPECT_EQ(linked[0].map[1].trash, "!");
+    EXPECT_EQ(linked[0].map[2].trash, "!");
+    EXPECT_EQ(linked[1].map[3].trash, "!");
+    EXPECT_EQ(linked[1].map[4].trash, "!");
 
-    ASSERT_TRUE(tableB.isLinked);
-    ASSERT_EQ(tableB.count, 100 + 200);
+    EXPECT_TRUE(tableB.isLinked);
+    EXPECT_EQ(tableB.count, 100 + 200);
 }
 
 TEST(EcsContext, RegionIndexAddRemove) {
@@ -149,12 +150,12 @@ TEST(EcsContext, RegionIndexAddRemove) {
 
     std::span<const entt::entity> entities = index.Get(123);
     ASSERT_EQ(entities.size(), 1);
-    ASSERT_EQ(entities[0], entity);
-    ASSERT_EQ(registry.get<ee_ecs::OnRegionComponent>(entity).id, 123);
+    EXPECT_EQ(entities[0], entity);
+    EXPECT_EQ(registry.get<ee_ecs::OnRegionComponent>(entity).id, 123);
 
     ee_ecs::RemoveFromRegion(registry, entity);
 
     entities = index.Get(123);
-    ASSERT_EQ(entities.size(), 0);
-    ASSERT_FALSE(registry.all_of<ee_ecs::OnRegionComponent>(entity));
+    EXPECT_EQ(entities.size(), 0);
+    EXPECT_FALSE(registry.all_of<ee_ecs::OnRegionComponent>(entity));
 }

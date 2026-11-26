@@ -7,8 +7,6 @@ export namespace ee_economy {
 
     class StoragePool {
     public:
-        static constexpr ee::StorageSlot STORAGE_SLOT_INVALID = std::numeric_limits<ee::StorageSlot>::max();
-
         explicit StoragePool(ee::ResourceTypesRange resourceTypesAmount);
         StoragePool(const StoragePool &) = delete;
         StoragePool &operator=(const StoragePool &) = delete;

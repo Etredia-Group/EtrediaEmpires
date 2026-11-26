@@ -1,7 +1,8 @@
 export module Economy:Corporation;
+import :Firm;
 import entt;
 import aliases;
-import :Firm;
+import std;
 
 export namespace ee_economy {
 
@@ -19,7 +20,7 @@ export namespace ee_economy {
 export namespace ee_economy {
 
     struct Corporation {
-        Firms firms;
+        Firms firms; // Use GetFirmIndex
     };
 
 }
@@ -34,7 +35,7 @@ export namespace ee_economy {
         entt::entity corporation,
         ee::RegionId region,
         ee::Id firmsDef,
-        FirmBatchComponent &firmsData
+        FirmBatchComponent firmsData
     );
     void DestroyFirms(entt::registry &registry, entt::entity firmsBatch);
 

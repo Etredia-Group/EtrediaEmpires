@@ -20,6 +20,7 @@ export namespace ee {
     using ResourceSize = std::uint8_t;
     using ResourceMass = std::uint8_t;
     using StorageSlot = std::uint32_t; // Range of slots depends on amount of batches per firm type
+    constexpr StorageSlot STORAGE_SLOT_INVALID = std::numeric_limits<StorageSlot>::max();
     using StorageUsage = std::uint32_t;
 }
 

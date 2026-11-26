@@ -2,9 +2,9 @@ export module Economy:Production;
 import :Resources;
 import :Firm;
 import :StoragePool;
-import entt;
 import aliases;
 import EcsContext;
+import entt;
 import std;
 
 namespace ee_economy {

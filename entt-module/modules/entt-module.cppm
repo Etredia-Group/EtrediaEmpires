@@ -4,6 +4,8 @@ module;
 
 export module entt;
 
+import std; // Resolve CLion false missing std types when entt is imported before std.
+
 export namespace entt {
     // ---- config / fwd ----
     using entt::id_type;

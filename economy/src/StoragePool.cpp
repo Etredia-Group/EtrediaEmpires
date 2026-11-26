@@ -46,8 +46,8 @@ ee::StorageSlot ee_economy::StoragePool::Allocate() {
         return slot;
     }
 
-    if (used == STORAGE_SLOT_INVALID) {
-        LOG(CRITICAL, L"Resource storages overflow! %u slots.", STORAGE_SLOT_INVALID);
+    if (used == ee::STORAGE_SLOT_INVALID) {
+        LOG(CRITICAL, L"Resource storages overflow! %u slots.", ee::STORAGE_SLOT_INVALID);
         throw std::bad_alloc{};
     }
 

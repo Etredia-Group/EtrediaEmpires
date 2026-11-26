@@ -1,7 +1,7 @@
 export module EcsContext:RegionIndex;
-import std;
-import entt;
 import aliases;
+import entt;
+import std;
 
 export namespace ee_ecs {
 
