@@ -84,7 +84,8 @@ export namespace ee_engine
             FIND,
             GET,
 
-            COMPLETED
+            COMPLETED,
+            _MAX
         };
 
         AssetHandle target;
@@ -96,7 +97,7 @@ export namespace ee_engine
 
     //TODO: rework with callback instead of Update, use WAKE_ON_REQUEST backoff mode
     //TODO: replace busy waits with atomic.wait
-    class AssetManager final : public ee_utils::ThreadedWorker<AssetStreamCommand, AssetStreamCommand::COMPLETED> {
+    class AssetManager final : public ee_utils::ThreadedWorker<AssetStreamCommand> {
     public:
         explicit AssetManager(const std::uint32_t hashSpace) :
             ThreadedWorker(L"Assets Stream"),

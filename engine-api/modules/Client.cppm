@@ -13,11 +13,12 @@ export namespace ee_engine
 
             SEND,
 
-            COMPLETED
+            COMPLETED,
+            _MAX
         };
     };
 
-    class Client final : public ee_utils::ThreadedWorker<ClientCommand, ClientCommand::COMPLETED> {
+    class Client final : public ee_utils::ThreadedWorker<ClientCommand> {
     public:
         Client();
         ~Client() override;

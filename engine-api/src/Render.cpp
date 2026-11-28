@@ -15,8 +15,6 @@ ee_engine::IRenderer::IRenderer(GLFWwindow *window) {
     screenAspect = static_cast<float>(screenWidth) / static_cast<float>(screenHeight);
 }
 
-ee_engine::IRenderer::~IRenderer() {}
-
 void ee_engine::IRenderer::RegisterMaterials(const ShaderRefs& shaders) {
     this->shaders = shaders;
 }

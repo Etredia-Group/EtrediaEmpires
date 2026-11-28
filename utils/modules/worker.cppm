@@ -3,7 +3,7 @@ module;
 #include <ee_utils/architecture.hpp>
 
 export module utils:worker;
-import :lockfree;
+import :queues;
 import :logger;
 import std;
 
@@ -11,31 +11,47 @@ export namespace ee_utils {
     struct WorkerCommand {
         std::uint8_t type = 0;
     };
-
     template <typename T> concept IWorkerCommand = std::is_base_of_v<WorkerCommand, T>;
 
-    template <IWorkerCommand TCommand, std::size_t MaxCmdTypeId, bool IdleDetection = false>
+    enum CommandQueueMode {
+        LOCKED_QUEUE, // Slowest. Allows multiple producers, guarantees order.
+        SPSC_QUEUE, // Fastest. Allows only single producer.
+        CONCURRENT_QUEUE // Faster than Locked but mixes order of commands from different producers.
+    };
+    template <CommandQueueMode mode, typename TElement> using CommandQueue = decltype([] {
+        if constexpr (mode == LOCKED_QUEUE) {
+            return std::type_identity<LockedQueue<TElement>>{};
+        }
+        else if constexpr (mode == SPSC_QUEUE) {
+            return std::type_identity<moodycamel::ReaderWriterQueue<TElement>>{};
+        }
+        else if constexpr (mode == CONCURRENT_QUEUE) {
+            return std::type_identity<moodycamel::ConcurrentQueue<TElement>>{};
+        }
+    });
+
+    template <IWorkerCommand TCommand, bool IdleDetection = false, CommandQueueMode QueueMode = LOCKED_QUEUE>
     class Worker {
     public:
         virtual ~Worker() = default;
 
         virtual void Request(const TCommand& command) {
-            commands.push(command); //TODO: filled queue case
+            commands.try_enqueue(command); //TODO: filled queue case
         }
 
         void Request(const std::uint8_t type) {
             Request(TCommand{.type = type});
         }
 
-        void ProcessQueue(TCommand& buffer) requires (!IdleDetection) {
-            while (this->commands.pop(buffer)) {
+        void ProcessQueue(TCommand &buffer) requires (!IdleDetection) {
+            while (this->commands.try_dequeue(buffer)) {
                 ProcessCommand(buffer);
             }
         }
 
-        std::uint32_t ProcessQueue(TCommand& buffer) requires (IdleDetection) {
+        std::uint32_t ProcessQueue(TCommand &buffer) requires (IdleDetection) {
             thread_local std::uint32_t idleCounter = 0;
-            if (!this->commands.pop(buffer)) {
+            if (!this->commands.try_dequeue(buffer)) {
                 idleCounter++;
                 return idleCounter;
             }
@@ -44,22 +60,24 @@ export namespace ee_utils {
             do {
                 ProcessCommand(buffer);
             }
-            while (this->commands.pop(buffer));
+            while (this->commands.try_dequeue(buffer));
 
             return 0;
         }
 
     protected:
-        std::array<std::move_only_function<void(TCommand& command)>, MaxCmdTypeId + 1> commandsMapping;
-        // TODO: replace boost with moodycamel ReaderWriterQueue/LockedQueue/ConcurrentQueue depent on parameter.
-        boost::lockfree::spsc_queue<TCommand, boost::lockfree::capacity<512>> commands;
+        static constexpr std::size_t MAX_CMD_TYPE_ID = TCommand::_MAX;
+        const std::size_t CAPACITY;
 
-        Worker() {};
+        std::array<std::move_only_function<void(TCommand& command)>, MAX_CMD_TYPE_ID> commandsMapping;
+        CommandQueue<QueueMode, TCommand> commands;
 
-        void ProcessCommand(TCommand& command) {
-            if (command.type > MaxCmdTypeId || !commandsMapping[command.type]) {
+        explicit Worker(const std::size_t capacity = 512) : CAPACITY(capacity) {};
+
+        void ProcessCommand(TCommand &command) {
+            if (command.type > MAX_CMD_TYPE_ID || !commandsMapping[command.type]) {
                 LOG(WARNING, L"Unhandled command. Type id: %d", command.type);
-                command.type = MaxCmdTypeId;
+                command.type = MAX_CMD_TYPE_ID;
                 return;
             }
 
@@ -112,21 +130,23 @@ export namespace ee_utils {
         WAKE_ON_REQUEST // Use for cold tasks. No update loop.
     };
 
+    template <IWorkerCommand TCommand, IdleBackoffMode IdleBackoff, CommandQueueMode QueueMode>
+    using IThreadedWorkerBase = Worker<
+        TCommand,
+        (IdleBackoff == IdleBackoffMode::YIELD || IdleBackoff == IdleBackoffMode::YIELD_LIMITED),
+        QueueMode
+    >;
+
     template <
         IWorkerCommand TCommand,
-        std::size_t MaxCmdType,
-        IdleBackoffMode IdleBackoffMode = IdleBackoffMode::DISABLED
+        IdleBackoffMode IdleBackoffMode = IdleBackoffMode::DISABLED,
+        CommandQueueMode QueueMode = LOCKED_QUEUE
     >
     class ThreadedWorker :
-        public Worker<TCommand, MaxCmdType, static_cast<bool>(IdleBackoffMode)>,
+        public IThreadedWorkerBase<TCommand, IdleBackoffMode, QueueMode>,
         public ThreadedWorkerBase {
     public:
-        using Base = Worker<
-            TCommand,
-            MaxCmdType,
-            (IdleBackoffMode == IdleBackoffMode::YIELD || IdleBackoffMode == IdleBackoffMode::YIELD_LIMITED)
-        >;
-        using Base::Request;
+        using IThreadedWorkerBase<TCommand, IdleBackoffMode, QueueMode>::Request;
         static constexpr bool CAN_SLEEP =
             IdleBackoffMode == IdleBackoffMode::YIELD_LIMITED ||
             IdleBackoffMode == IdleBackoffMode::WAKE_ON_REQUEST;
@@ -138,7 +158,7 @@ export namespace ee_utils {
         }
 
         void Request(const TCommand& command) override {
-            Base::Request(command);
+            IThreadedWorkerBase<TCommand, IdleBackoffMode, QueueMode>::Request(command);
             Wake();
         }
 

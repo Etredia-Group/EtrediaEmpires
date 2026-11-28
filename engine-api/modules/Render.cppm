@@ -54,10 +54,8 @@ export namespace ee_engine {
         std::uint32_t regionId;
     };
 
-    class IRenderer : public ee_utils::Worker<RendererCommand, RendererCommand::COMPLETED> {
+    class IRenderer : public ee_utils::Worker<RendererCommand> {
     public:
-        virtual ~IRenderer();
-
         bool isReady() const noexcept { return _isReady; }
 
         void RegisterMaterials(const ShaderRefs &shaders);

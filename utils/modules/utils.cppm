@@ -2,7 +2,7 @@ export module utils;
 export import :allocator;
 export import :worker;
 export import :buffers;
-export import :lockfree;
+export import :queues;
 export import :logger;
 export import :coroutines;
 import std;

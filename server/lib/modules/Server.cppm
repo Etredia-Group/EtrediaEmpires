@@ -12,7 +12,8 @@ export namespace ee_network {
 
             //
 
-            COMPLETED
+            COMPLETED,
+            _MAX
         };
     };
 
@@ -22,8 +23,9 @@ export namespace ee_network {
     };
 
     class Server final : public ee_utils::ThreadedWorker<
-        ServerCommand, ServerCommand::COMPLETED,
-        ee_utils::IdleBackoffMode::TICK_RATE
+        ServerCommand,
+        ee_utils::IdleBackoffMode::TICK_RATE,
+        ee_utils::SPSC_QUEUE
     > {
     public:
         explicit Server(const ServerConfig &config);
